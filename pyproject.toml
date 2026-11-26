@@ -3,7 +3,7 @@ name = "notification-tester"
 version = "0.1.0"
 description = "Test phone and desktop notifications: sign a device up on one page, send it pushed or live notifications from another"
 readme = "README.md"
-requires-python = ">=3.11"
+requires-python = ">=3.12"
 dependencies = [
     "app-schema",
     "flask>=3.0",
@@ -26,11 +26,20 @@ packages = ["src/notification_tester"]
 
 [dependency-groups]
 dev = [
+    "imbue-common[testing]",
     # What runner_test.py asserts the API document with.
     "app-schema[testing]",
     # Used by test_no_type_errors in the ratchets, pinned to the version the shell and chat use.
     "ty==0.0.85",
+    "playwright==1.58.0",
+    "pytest-timeout==2.4.0",
 ]
 
 # Makes this directory ty's project; without a [tool.ty] table ty keeps searching upward.
 [tool.ty]
+
+[tool.pytest.ini_options]
+testpaths = ["."]
+
+[tool.uv.sources]
+app-schema = { path = "../../libs/app_schema", editable = true }

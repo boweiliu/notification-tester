@@ -69,6 +69,21 @@ class Interaction(FrozenModel):
     reply: str = Field(default="", description="The text typed, for a reply")
 
 
+ChatReplyStatus = Literal["sending", "delivered", "blocked", "chat gone", "failed"]
+
+
+class ChatReply(FrozenModel):
+    """An answer given to a chat's notification, carried back into that chat as a message."""
+
+    at: str = Field(description="When the answer arrived, ISO 8601 UTC")
+    text: str = Field(description="The message sent into the chat")
+    status: ChatReplyStatus = Field(
+        description="Where it is: still being handed over, in the chat, delivered but the chat is waiting on a dialog, "
+        "the chat no longer exists, or it could not be sent"
+    )
+    detail: str = Field(default="", description="What the chat app said, in words")
+
+
 class SendRecord(FrozenModel):
     """One notification sent to one device, and what became of it."""
 
@@ -90,6 +105,9 @@ class SendRecord(FrozenModel):
     chat_id: str = Field(default="", description="The chat whose notification this copies, when it came from one")
     style: str = Field(default="plain", description="The notification style it used")
     interactions: tuple[Interaction, ...] = Field(default=(), description="What was done with it, in order")
+    chat_replies: tuple[ChatReply, ...] = Field(
+        default=(), description="Answers carried back into the chat that sent it (chat notifications only), in order"
+    )
     device_max_actions: int | None = Field(
         default=None, description="How many buttons the device's browser said it can show, when it said"
     )

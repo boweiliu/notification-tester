@@ -59,7 +59,7 @@ In Studio source, `system/apps/notification_tester/` is the authoritative app.
 From the Studio root, export a clean saved snapshot with:
 
 ```bash
-uv run python system/apps/notification_tester/scripts/export.py /absolute/empty/destination
+uv run --no-sync system/apps/notification_tester/scripts/export.py /absolute/empty/destination
 ```
 
 The deterministic export contains this directory's tracked code, assets, tests,
@@ -70,7 +70,7 @@ that layout back to the target Studio app directory. Exporting requires the
 authoritative monorepo; it is not a tool for importing workspace history into a
 standalone copy.
 
-The tests travel with the app: `uv run pytest system/apps/notification_tester`
+The tests travel with the app: `(cd system/apps/notification_tester && uv run --no-sync pytest)`
 from the Studio root runs the API, browser, installer and export checks against
 scratch data. What they cannot check (how a real phone presents a notification)
 is covered in the browser guide.

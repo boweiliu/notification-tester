@@ -63,10 +63,24 @@ def free_port(port: int) -> bool:
         return False
 
 
+# Where each platform file lives, newest Studio layout first: older workspaces keep the earlier paths.
+# own-process: other-tree -- this installer reads and runs these out of the Studio root it is
+# installing into (--studio-root), which is another checkout: nothing here can import them.
+NOTIFIER_PATHS = (".agents/skills/notify-user/python/notify_user_skill/notify_user.py",
+                  ".agents/skills/notify-user/scripts/notify_user.py")
+# own-process: other-tree -- this installer reads and runs these out of the Studio root it is
+# installing into (--studio-root), which is another checkout: nothing here can import them.
+TOOL_ENV_PATHS = ("system/scripts/workspace_bare_scripts/tool_env.py", "system/scripts/tool_env.py")
+
+
+def first_present(root: Path, candidates: tuple[str, ...]) -> Path | None:
+    return next((root / c for c in candidates if (root / c).exists()), None)
+
+
 def integration(root: Path) -> None:
     """Add only a known, narrow call site; never replace the platform notifier."""
-    notifier = root / ".agents/skills/notify-user/scripts/notify_user.py"
-    if not notifier.is_file() or notifier.is_symlink():
+    notifier = first_present(root, NOTIFIER_PATHS)
+    if notifier is None or not notifier.is_file() or notifier.is_symlink():
         sys.stderr.write("Chat forwarding skipped: no supported Studio notifier. See docs/installation.md.\n")
         return
     original = notifier.read_text()
@@ -102,10 +116,13 @@ def install(args: argparse.Namespace) -> None:
     source = Path(__file__).resolve().parents[1]
     if any(c in str(root) for c in "\n\r%"):
         raise InstallError("Studio root cannot contain a newline or percent sign.")
-    required = ["pyproject.toml", "system/scripts/forward_port.py", "system/scripts/tool_env.py",
+# own-process: other-tree -- this installer reads and runs these out of the Studio root it is
+# installing into (--studio-root), which is another checkout: nothing here can import them.
+    required = ["pyproject.toml", "system/scripts/forward_port.py",
                 "system/libs/app_schema/pyproject.toml", "system/libs/app_manifest/pyproject.toml",
                 "system/supervisord.conf.d"]
-    if not all((root / p).exists() for p in required):
+    tool_env_path = first_present(root, TOOL_ENV_PATHS)
+    if tool_env_path is None or not all((root / p).exists() for p in required):
         raise InstallError("Target is not a supported Studio root (missing platform scripts or libraries).")
     if sys.version_info < (3, 11) or not shutil.which("uv") or not shutil.which("supervisorctl"):
         raise InstallError("Python 3.11+, uv and supervisorctl must be installed.")
@@ -197,7 +214,7 @@ def install(args: argparse.Namespace) -> None:
         env = dict(os.environ)
         env.pop("VIRTUAL_ENV", None)
         # Studio's supported tool directory override, shared with its build/update paths.
-        spec = importlib.util.spec_from_file_location("studio_tool_env", root / "system/scripts/tool_env.py")
+        spec = importlib.util.spec_from_file_location("studio_tool_env", tool_env_path)
         if spec is None or spec.loader is None:
             raise InstallError("Cannot load Studio tool environment settings.")
         tool_env = importlib.util.module_from_spec(spec)
@@ -214,8 +231,12 @@ def install(args: argparse.Namespace) -> None:
         )
         run(["uv", "tool", "install", "--editable", str(dest), "--reinstall", "--overrides", str(overrides)], root, env)
         run(["uv", "sync", "--all-packages"], root, env)
+# own-process: other-tree -- this installer reads and runs these out of the Studio root it is
+# installing into (--studio-root), which is another checkout: nothing here can import them.
         forward = shlex.join([sys.executable, str(root / "system/scripts/forward_port.py"), "--manifest", str(dest / "app.toml"), "--url", f"http://localhost:{port}"])
         command = shlex.join(["/bin/bash", "-c", forward + " && exec " + shlex.quote(str(bin_dir / NAME))])
+# own-process: other-tree -- this installer reads and runs these out of the Studio root it is
+# installing into (--studio-root), which is another checkout: nothing here can import them.
         oom = root / "system/services/oom_priority/bin/oom_tag_service.py"
         if oom.exists():
             command = shlex.join([sys.executable, str(oom), "user"]) + " " + command
@@ -234,6 +255,8 @@ def install(args: argparse.Namespace) -> None:
             "stdout_logfile_maxbytes=10MB\nstderr_logfile_maxbytes=10MB\nstdout_logfile_backups=3\nstderr_logfile_backups=3\n"
         )
         receipt_path.write_text(claim)
+# own-process: other-tree -- this installer reads and runs these out of the Studio root it is
+# installing into (--studio-root), which is another checkout: nothing here can import them.
         run(["uv", "run", "--no-sync", "app-manifest", "validate-manifest", str(dest / "app.toml")], root, env)
         ctl = ["supervisorctl"] + (["-c", str(args.supervisor_config.resolve())] if args.supervisor_config else [])
         run(ctl + ["reread"], root, env)
@@ -260,6 +283,8 @@ def install(args: argparse.Namespace) -> None:
             integration(root)
         sys.stdout.write(f"Notification tester is healthy at http://localhost:{port}/ (device page), /send (sender).\n")
         if args.open:
+# own-process: other-tree -- this installer reads and runs these out of the Studio root it is
+# installing into (--studio-root), which is another checkout: nothing here can import them.
             run(["uv", "run", "--no-sync", "workspace-layout", "open", NAME], root, env)
 
 

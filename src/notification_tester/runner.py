@@ -37,6 +37,7 @@ import logging
 import os
 import threading
 import uuid
+from collections.abc import Callable
 from pathlib import Path
 from typing import Literal
 
@@ -53,6 +54,7 @@ from imbue.imbue_common.frozen_model import FrozenModel
 from pydantic import Field
 from werkzeug.serving import run_simple
 
+from notification_tester import chat_replies
 from notification_tester.live import LiveDevice, LiveHub
 from notification_tester.push import VapidKeys, push_service_name, send_push
 from notification_tester.store import (
@@ -606,9 +608,33 @@ def record_receipt(send_id: str) -> Response:
         changes: dict[str, object] = {"interactions": (*record.interactions, interaction)}
         if request_body.event in ("clicked", "action", "reply"):
             changes["clicked_at"] = record.clicked_at or interaction.at
+        chat_text = chat_replies.message_text(record, interaction) if chat_replies.is_answer_for_chat(record, interaction) else ""
+        if chat_text:
+            changes["chat_replies"] = (*record.chat_replies, chat_replies.pending_reply(interaction.at, chat_text))
         updated = store.update_send(send_id, **changes)
+        if chat_text:
+            # After the pending entry is saved, so the delivery's result has an entry to land on.
+            index, chat_id = len(record.chat_replies), record.chat_id
+            run_in_background(lambda: deliver_chat_reply(send_id, index, chat_id, chat_text))
     assert updated is not None
     return model_response(updated)
+
+
+def run_in_background(work: Callable[[], None]) -> None:
+    """Run ``work`` on a daemon thread (tests replace this to run it inline)."""
+    threading.Thread(target=work, daemon=True).start()
+
+
+def deliver_chat_reply(send_id: str, index: int, chat_id: str, text: str) -> None:
+    """Send one answer into its chat and record how that went on the send."""
+    status, detail = chat_replies.send_to_chat(chat_id, text)
+    record = store.send(send_id)
+    if record is None or index >= len(record.chat_replies):
+        return
+    replies = list(record.chat_replies)
+    replies[index] = replies[index].model_copy(update={"status": status, "detail": detail})
+    store.update_send(send_id, chat_replies=tuple(replies))
+    logger.info("Chat reply for send %s to chat %s: %s (%s)", send_id, chat_id, status, detail)
 
 
 def notification_payload(record: SendRecord, body: str | None = None, is_update: bool = False) -> dict:

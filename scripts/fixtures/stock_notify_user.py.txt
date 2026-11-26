@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Post one notification from this chat into the Imbue Studio app's notification feed.
 
 The message goes to the app's per-agent notifications route through the
@@ -20,7 +19,10 @@ Exit codes:
           did not go out
 
 Usage:
-    python3 .agents/skills/notify-user/scripts/notify_user.py [--title TITLE] MESSAGE
+    python3 .agents/skills/notify-user/python/notify_user_skill/notify_user.py [--title TITLE] MESSAGE
+
+It imports only the standard library and the bare ``workspace_bare_scripts``, so it runs
+under the system ``python3`` with no venv.
 
 Environment:
     MNGR_AGENT_ID              Current runtime agent id, registered with the
@@ -38,25 +40,29 @@ Environment:
                                 set (a desktop-hosted gateway needs it; a
                                 VPS-hosted one never injects it).
 
-Run via bare ``python3`` (standard library only), like ``forward_port.py`` and
-``refresh_workspace_view.py``: the gateway is addressed directly with the same
-headers the in-app callers send rather than through ``latchkey curl`` (the
-``imbue-studio`` skill's usual route), so the script does not depend on the
-latchkey CLI being on the PATH of whatever tool environment runs it.
+The gateway is addressed directly with the same headers the in-app callers send
+rather than through ``latchkey curl`` (the ``imbue-studio`` skill's usual route), so
+the script does not depend on the latchkey CLI being on the PATH of whatever tool
+environment runs it.
 """
 
 from __future__ import annotations
 
 import argparse
 import http.client
-import importlib.util
 import json
 import os
 import sys
 import urllib.error
 import urllib.request
 from pathlib import Path
-from typing import Any
+
+# Run by its path, the module puts the bare packages' directory on sys.path; imported as
+# part of its package, the venv already has it.
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[5] / "system" / "scripts"))
+
+from workspace_bare_scripts import message_chat
 
 ENV_AGENT_ID = "MNGR_AGENT_ID"
 ENV_CHAT_ID = "MINDS_CHAT_ID"
@@ -72,10 +78,9 @@ _TIMEOUT_SECONDS = 10.0
 # answer rather than wait on a slow chat app.
 _WATCHERS_TIMEOUT_SECONDS = 2.0
 
-# `.claude/skills` is a symlink to `.agents/skills`; resolving through it lands on
-# the real file, four directories below the repo root.
-_REPO_ROOT = Path(__file__).resolve().parents[4]
-_MESSAGE_CHAT_SCRIPT = _REPO_ROOT / "system" / "scripts" / "message_chat.py"
+# This module sits five directories below the repo root
+# (.agents/skills/notify-user/python/notify_user_skill/).
+_REPO_ROOT = Path(__file__).resolve().parents[5]
 
 
 class HttpClient:
@@ -115,30 +120,13 @@ class WatchersUnknownError(Exception):
     """The chat app could not say who is watching this chat."""
 
 
-def _chat_app_url(environ: dict[str, str]) -> str:
-    """The chat app's address from the app registry, through ``message_chat.py`` (the scripts are not a package)."""
-    spec = importlib.util.spec_from_file_location(
-        "message_chat_for_notify_user", _MESSAGE_CHAT_SCRIPT
-    )
-    if spec is None or spec.loader is None:
-        raise WatchersUnknownError(f"cannot load {_MESSAGE_CHAT_SCRIPT}")
-    module: Any = importlib.util.module_from_spec(spec)
-    try:
-        spec.loader.exec_module(module)
-    except OSError as exc:
-        raise WatchersUnknownError(
-            f"cannot load {_MESSAGE_CHAT_SCRIPT}: {exc}"
-        ) from exc
-    return module.chat_app_url(environ, _REPO_ROOT)
-
-
 def watchers_of_chat(http: HttpClient, environ: dict[str, str]) -> list[str]:
     """The instance ids of the pages watching this chat; raises WatchersUnknownError naming why they are unknown."""
     chat_id = environ.get(ENV_CHAT_ID, "") or environ.get(ENV_AGENT_ID, "")
     if not chat_id:
         raise WatchersUnknownError(f"{ENV_CHAT_ID} is not set")
     status, text = http.get(
-        f"{_chat_app_url(environ)}/api/chats/{chat_id}/watchers",
+        f"{message_chat.chat_app_url(environ, _REPO_ROOT)}/api/chats/{chat_id}/watchers",
         timeout=_WATCHERS_TIMEOUT_SECONDS,
     )
     if status is None:

@@ -75,7 +75,7 @@ The package's tests cover the API routes and stored records over fresh data, the
 pages in a real Chromium against a throwaway server and a local stand-in push
 service, the installer against a scratch Studio root with its own supervisord,
 and the export. Run them from the Studio root with
-`uv run pytest system/apps/notification_tester`. They never touch the installed
+`(cd system/apps/notification_tester && uv run --no-sync pytest)`. They never touch the installed
 app's data or a real push service. They do not cover concurrent-process
 durability or a multi-user authorization model, and they cannot stand in for a
 real phone: OS presentation still needs the manual checks in the browser guide.

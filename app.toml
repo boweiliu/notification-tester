@@ -19,11 +19,11 @@ path = "system/supervisord.conf.d/notification-tester.conf"
 note = "Runs this app and registers its port; the portable installer generates the equivalent for its target root and port"
 
 [[references]]
-path = ".agents/skills/notify-user/scripts/notify_user.py"
+path = ".agents/skills/notify-user/python/notify_user_skill/notify_user.py"
 note = "Optional platform notifier copy to POST /api/chat-notifications; portable installs use the app-owned additive integration helper"
 
 [[references]]
-path = ".agents/skills/notify-user/scripts/notify_user_test.py"
+path = ".agents/skills/notify-user/python/notify_user_skill/notify_user_test.py"
 note = "Checks the existing platform notifier copy integration; not a portable replacement for the target platform notifier"
 
 # How update-app boots a throwaway preview of this app: on a free port, over a

@@ -192,17 +192,21 @@ class Harness:
         self.config = self.root / "system/supervisord.conf.d/notification-tester.conf"
         self.registry = self.root / "data/.state/apps.toml"
         self.data_dir = self.root / "data/.apps/notification-tester"
-        self.notifier = self.root / ".agents/skills/notify-user/scripts/notify_user.py"
+        self.notifier = self.root / ".agents/skills/notify-user/python/notify_user_skill/notify_user.py"
         self._build_root()
         self._build_fake_bin()
 
     def _build_root(self) -> None:
         root = self.root
+        # forward_port.py is a thin entry over the workspace_bare_scripts package beside it, which
+        # also holds tool_env.py.
         (root / "system/scripts").mkdir(parents=True)
-        for script in ("forward_port.py", "tool_env.py"):
-            shutil.copy2(
-                REPO_ROOT / "system/scripts" / script, root / "system/scripts" / script
-            )
+        shutil.copy2(REPO_ROOT / "system/scripts/forward_port.py", root / "system/scripts/forward_port.py")
+        shutil.copytree(
+            REPO_ROOT / "system/scripts/workspace_bare_scripts",
+            root / "system/scripts/workspace_bare_scripts",
+            ignore=shutil.ignore_patterns("__pycache__", "*_test.py"),
+        )
         for lib, package in (
             ("system/libs/app_schema", "app-schema"),
             ("system/libs/app_manifest", "app-manifest"),
@@ -686,7 +690,7 @@ def test_failed_install_can_be_repeated_after_fixing_the_cause(
 
 @pytest.mark.timeout(60)
 def test_target_without_platform_files_is_not_a_studio_root(harness: Harness) -> None:
-    (harness.root / "system/scripts/tool_env.py").unlink()
+    (harness.root / "system/scripts/workspace_bare_scripts/tool_env.py").unlink()
     result = harness.install("--port", str(unused_port()))
     assert_refused(result, "Target is not a supported Studio root")
     assert_nothing_installed(harness)

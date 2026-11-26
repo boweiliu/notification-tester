@@ -17,6 +17,7 @@ import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from flask import Flask, Response, request
+from playwright.sync_api import Browser, sync_playwright
 from werkzeug.serving import make_server
 
 os.environ["NOTIFICATION_TESTER_DATA_DIR"] = tempfile.mkdtemp(
@@ -153,3 +154,21 @@ def wait_until(predicate: Callable[[], object], timeout: float = 5.0) -> object:
 @pytest.fixture
 def wait() -> Callable[..., object]:
     return wait_until
+
+
+# The workspace's browser engine (Fortress); without it, Playwright's own managed Chromium.
+_FORTRESS_CHROMIUM_PATH = Path("/opt/fortress/tilion-fortress/tilion")
+
+
+@pytest.fixture(scope="module")
+def module_browser() -> Iterator[Browser]:
+    """A Chromium for one test module. This app runs from its own venv, outside the root conftest that offers one."""
+    launch_args = (
+        {"executable_path": str(_FORTRESS_CHROMIUM_PATH)} if _FORTRESS_CHROMIUM_PATH.exists() else {}
+    )
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(**launch_args)
+        try:
+            yield browser
+        finally:
+            browser.close()
