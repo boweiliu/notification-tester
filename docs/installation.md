@@ -22,7 +22,7 @@
 bash /path/to/notification-tester/install.sh --studio-root /home/user/workspace
 ```
 
-No browser window appears unless `--open` is passed. Optional `--port 8180`
+No browser window appears unless `--open` is passed. Optional `--port 8504`
 selects a free port; otherwise the installer preserves its previous choice or
 chooses an unregistered, available port between 8080 and 8999. The app always
 listens on loopback. It is registered through Studio's `forward_port.py` and

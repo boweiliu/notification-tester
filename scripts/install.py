@@ -185,7 +185,10 @@ def install(args: argparse.Namespace) -> None:
             old_port = urllib.parse.urlsplit(existing.get("url", "")).port
         port = args.port or old_port
         if port is None:
-            port = next((p for p in range(8080, 9000) if p not in reserved and free_port(p)), None)
+            # The default starting apps' band first (8500-8599, where this app's list entry puts it at 8504), then
+            # the general range.
+            candidates = (*range(8504, 8600), *range(8080, 8500), *range(8600, 9000))
+            port = next((p for p in candidates if p not in reserved and free_port(p)), None)
         if not isinstance(port, int) or not 1024 <= port <= 65535:
             raise InstallError("No usable port; specify --port between 1024 and 65535.")
         if port in reserved or (port != old_port and not free_port(port)):

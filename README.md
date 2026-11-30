@@ -18,7 +18,7 @@ dependencies from the target workspace, installs the app's tool, syncs all
 workspace packages, registers a free port and starts its own supervised service.
 It does not show a window. Add `--open` to show it after validation.
 
-Use `--port 8180` to choose a free port. Repeating the command updates an
+Use `--port 8504` to choose a free port. Repeating the command updates an
 installer-owned installation and preserves its port, devices, history and VAPID
 key. An older unmanaged installation requires inspection and explicit
 `--adopt-existing`. See [installation](docs/installation.md) for prerequisites,
